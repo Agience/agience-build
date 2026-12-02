@@ -68,6 +68,19 @@ All report by default; writing takes a flag.
 | [`import_workspace_to_mantle.py`](scripts/import_workspace_to_mantle.py) | sends the workspace's prose to the active store, covering documents the edit hooks never saw | `--run` · `--only` · `--force` · `--limit` |
 | [`doc_sweep.py`](scripts/doc_sweep.py) | standalone bulk de-shouting: safe deletions applied, everything else flagged for a person. No skill depends on it | `--write` · `--flags` · `--worklist` |
 
+## Release tooling
+
+[`release/platform_release/`](release/platform_release/) is the generic core of a platform release
+pipeline: moving the pipeline's state folder, its lock files and the wait a local suite takes while
+an acceptance run holds the test node, a process environment with no real mail sender, the release
+commit messages, package versions, read-only git queries with bounded calls, changelog entries and
+the public-text scan. It names no deployment's hosts or settings; a deployment states them once
+with `deployment.configure`. Its tests are in [`release/tests/`](release/tests/).
+
+A deployment pins one release by version and commit, checks out that commit and imports the package
+as `platform_release`. `platform_release.__version__` is the release, and the pin must match it.
+Each release is a `v<version>` tag and a [changelog](CHANGELOG.md) entry.
+
 ### Working alongside other agents
 
 Several agents share one checkout. Nothing serialises them, so the tree a command reads is not

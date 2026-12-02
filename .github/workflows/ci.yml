@@ -5,8 +5,9 @@ name: ci
 # `doc_sweep.py` decides which prose a mechanical pass may edit, and a wrong answer there edits a
 # document nobody asked it to touch.
 #
-# There is no `publish.yml` beside this one. Nothing here is distributed as a package; the scripts
-# are run from a checkout and installed to `~/.claude/` by `install_agent_env.py`.
+# There is no `publish.yml` beside this one. The scripts are run from a checkout and installed to
+# `~/.claude/` by `install_agent_env.py`. The release tooling under `release/` is pinned by commit
+# and imported from a checkout, so it is not published as a package either.
 on:
   push:
     branches: [main]
