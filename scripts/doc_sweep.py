@@ -59,10 +59,10 @@ _AUDIT = re.compile(
 #: A dated ruling attribution: the word "ruled", optionally naming who ruled, followed by a date,
 #: in brackets or after a dash.
 _RULED = re.compile(
-    r"\s*[\[(]?\s*(?:,\s*)?(?:and\s+)?ruled\s+(?:by\s+John\s+|by\s+\w+\s+)?"
+    r"\s*[\[(]?\s*(?:,\s*)?(?:and\s+)?ruled\s+(?:by\s+\w+\s+)?"
     r"(?:on\s+)?\d{4}-\d{2}-\d{2}\s*[\])]?",
     re.I)
-_RULED_BY = re.compile(r"\s*[\[(]\s*John\s+ruled\s+\d{4}-\d{2}-\d{2}[^\]\)]*[\])]", re.I)
+_RULED_BY = re.compile(r"\s*[\[(]\s*\w+\s+ruled\s+\d{4}-\d{2}-\d{2}[^\]\)]*[\])]", re.I)
 
 #: An empty bracket pair left behind when a parenthesised tag was the whole of it. Applied only to
 #: a line that had none of its own, because a call written in prose is an empty pair too: a glyph

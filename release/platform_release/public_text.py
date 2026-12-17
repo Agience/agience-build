@@ -5,6 +5,9 @@ A rules file is one `label<TAB>regex[<TAB>glob,glob]` per line; `#` lines and bl
 A rule matches a file's path or text unless the path matches one of its globs. Every path, UTF-8 text
 file and symlink target is also refused a C0 control character other than tab, LF and CR (`controls`).
 
+Each hit in a file's text names its line and the columns of the match, never the matched text: every rule
+matches text that must not be public, so the hit is safe to copy into a log or a ticket.
+
 Run as a program, it reads a tar of the published tree on stdin, prints `path[:line]: label` per hit
 and then `public-text <sha256 of the tar> <files> <hits>`, and exits 0 when clean, 1 on any hit and
 2 when the rules or the tar cannot be read.
@@ -58,16 +61,19 @@ def load(where: str | None = None) -> list:
 
 
 def hits(path: str, body: str, rules: list) -> list:
-    """`path[:line]: label` for each rule matching `path` or `body` outside its allowed globs."""
+    """`path: label (in the path)` for each rule matching `path`, and `path:line: label (columns A-B)` for each
+    of its matches in `body`, outside its allowed globs. A..B are the match's first and last columns on that
+    line, counted from 1 in characters."""
     out = []
     for label, pattern, allowed in rules:
         if any(fnmatch.fnmatchcase(path, g) for g in allowed):
             continue
         if pattern.search(path):
             out.append(f"{path}: {label} (in the path)")
-        m = pattern.search(body)
-        if m:
-            out.append(f"{path}:{body.count(chr(10), 0, m.start()) + 1}: {label}")
+        for m in pattern.finditer(body):
+            start = m.start() - body.rfind(chr(10), 0, m.start())
+            out.append(f"{path}:{body.count(chr(10), 0, m.start()) + 1}: {label} "
+                       f"(columns {start}-{start + max(len(m.group()), 1) - 1})")
     return out
 
 

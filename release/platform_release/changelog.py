@@ -72,6 +72,32 @@ def write_unreleased(root: Path, body: str, title: str) -> None:
     path.write_bytes((text.replace("\n", "\r\n") if crlf else text).encode("utf-8"))
 
 
+#: The kinds of change, in the order a version lists them (Keep a Changelog, with Breaking first).
+KINDS = ("Breaking", "Added", "Changed", "Deprecated", "Removed", "Fixed", "Security")
+_KIND = re.compile(r"(?m)^### +(.+?)[ \t]*$")
+
+
+def by_kind(body: str) -> str:
+    """`body` with one `### <kind>` heading per kind: the entries written under each heading, however
+    many times it repeats, gathered under one, in KINDS order and then any other heading in the order
+    it first appears. Text before the first heading stays first."""
+    heads = list(_KIND.finditer(body))
+    if not heads:
+        return body.strip()
+    lead = body[: heads[0].start()].strip()
+    blocks: dict[str, list[str]] = {}
+    for i, h in enumerate(heads):
+        end = heads[i + 1].start() if i + 1 < len(heads) else len(body)
+        text = body[h.end():end].strip("\n")
+        blocks.setdefault(h.group(1).strip(), [])
+        if text.strip():
+            blocks[h.group(1).strip()].append(text.strip("\n"))
+    order = [k for k in KINDS if k in blocks] + [k for k in blocks if k not in KINDS]
+    parts = [lead] if lead else []
+    parts += [f"### {k}\n\n" + "\n".join(blocks[k]) for k in order if blocks[k]]
+    return "\n\n".join(parts)
+
+
 def stamp(root: Path, label: str, date: str) -> bool:
     """Rename `## [Unreleased]` to `## [<label>] - <date>` and open a fresh one above it. False when
     there is nothing to stamp."""
@@ -82,9 +108,14 @@ def stamp(root: Path, label: str, date: str) -> bool:
     crlf = b"\r\n" in raw
     text = raw.decode("utf-8").replace("\r\n", "\n")
     m = _UNRELEASED.search(text)
-    if not m or not (unreleased(text) or "").strip():
+    body = (unreleased(text) or "").strip()
+    if not m or not body:
         return False
-    text = text[: m.start()] + f"## [Unreleased]\n\n## [{label}] - {date}" + text[m.end():]
+    rest = text[m.end():]
+    n = _NEXT.search(rest)
+    after = rest[n.start():] if n else ""
+    text = (text[: m.start()] + f"## [Unreleased]\n\n## [{label}] - {date}\n\n" + by_kind(body) + "\n"
+            + ("\n" + after if after else ""))
     path.write_bytes((text.replace("\n", "\r\n") if crlf else text).encode("utf-8"))
     return True
 

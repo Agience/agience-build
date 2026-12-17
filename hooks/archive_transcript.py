@@ -26,6 +26,9 @@ One artifact per session, updated in place, on the same reasoning as `store_file
 can fire more than once for a session (a clear, then a logout), and each firing describes the
 same conversation rather than a new one.
 
+The hook returns at once and a detached copy of it writes (`mantle_common.in_background`), so the
+turn never waits on the store.
+
 Best-effort, like every hook here: any failure is silent and exits 0. A session ending is the
 worst possible moment to raise -- there is no longer anyone to tell.
 """
@@ -37,7 +40,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List
 
-from mantle_common import log_event, read_stdin_json, store_artifact
+from mantle_common import in_background, log_event, read_stdin_json, store_artifact
 
 #: No ceiling, deliberately: "there can be no max chars or cap or constraints". This was 800_000,
 #: then 120_000, and both numbers were the same mistake: a cap on what a session is allowed to
@@ -211,6 +214,8 @@ def _cap(text: str) -> str:
 
 def main() -> int:
     payload = read_stdin_json()
+    if in_background(payload):
+        return 0
 
     # `Stop` fires after every assistant turn; `SessionEnd` once at the close. Both describe the
     # same conversation and write the same artifact -- the difference is only that Stop is

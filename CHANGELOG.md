@@ -5,6 +5,27 @@ All notable changes to `agience-build` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [2026.12.1] - 2026-12-17
+
+### Added
+
+- `scripts/setup.py`: one command from a clone to a working seat. It checks git, Python and Claude Code, installs the skills and hooks, and adds Agience's MCP server to Claude Code as its registered client; `--check` writes nothing. The README's "Set up a seat" section names it.
+- `platform_manifest`: a deployment's platform manifest (repositories, services, workspace), loaded from the path the deployment gives and refused when incomplete or self-contradicting. `Repo.root` takes the workspace. `Manifest.holding` never holds the deployment's `record_repo`.
+- `release_gate`: `suites_for` names the suites a shipping repository reaches in the table the deployment gives; `gate_step` runs the gate with the deployment's own public scan and settings check, the version check, and a HEAD that moved failing it.
+- `Deployment.record_repo`: the repository holding the release record.
+
+### Changed
+
+- `public_text`: every match of a rule in a file is a hit, and each names its line and the columns of the match (`path:line: label (columns A-B)`), never the matched text.
+- `changelog.stamp`: a stamped version lists one heading per kind.
+- Hooks: the store hooks return at once and a detached copy makes the write, so a `Stop` hook never makes `claude -p` exit 1. Recall goes through Mantle's search tool, with a fallback for an older node.
+- `scripts/install_agent_env.py --install` mirrors the hooks and unwires every settings hook it does not name.
+
+### Removed
+
+- The user-level Mantle store lane: `hooks/recall_context.py`, `hooks/store_file.py`, `hooks/mantle_hook_health.py` and `scripts/import_workspace_to_mantle.py`.
+- The `tighten` skill. `skills/` carries the three document skills.
+
 ## [2026.11.6] - 2026-11-30
 
 ### Changed

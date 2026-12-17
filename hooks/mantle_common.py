@@ -372,6 +372,12 @@ def recall(query_text: str, *, size: int = 5) -> List[Dict[str, Any]]:
         vectors, space = None, None
 
     def _hits(extra: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+        # `search` answers `results`, each with its `text`; a node from before it has only
+        # `recall`, which answers `hits` with their `content`. The vector arm is `recall`'s alone.
+        if not extra:
+            found = mcp_call("search", {"query": query_text, "size": size})
+            if found is not None:
+                return [dict(r, content=r.get("text")) for r in found.get("results") or []]
         args: Dict[str, Any] = {"query_text": query_text, "size": size}
         args.update(extra or {})
         return (mcp_call("recall", args) or {}).get("hits") or []
@@ -509,7 +515,7 @@ def find_by_title(title: str) -> Optional[str]:
     relative path, `archive_transcript` a session-derived string), so exact equality is available
     and is the only comparison that cannot adopt the wrong artifact.
     """
-    for hit in recall(f'title:"{title}"', size=10):
+    for hit in recall(title, size=10):
         if isinstance(hit, dict) and hit.get("title") == title:
             artifact_id = hit.get("id")
             if isinstance(artifact_id, str) and artifact_id:
@@ -728,6 +734,46 @@ def log_event(event: str, **fields: Any) -> None:
             fh.write(line + "\n")
     except Exception:
         pass
+
+
+#: Set in the copy of a hook that `in_background` starts: that copy does the hook's work.
+_WORKER_ENV = "MANTLE_HOOK_WORKER"
+
+
+def in_background(payload: Dict[str, Any]) -> bool:
+    """Hand the hook's work to a copy of its script that outlives Claude Code, and say whether it
+    was handed over (True: the caller returns 0 at once). In that copy it is False, and the copy
+    reads `payload` from its stdin as the hook did.
+
+    A hook that writes to the store waits on the network, and a Stop hook still running when a
+    `claude -p` reply is done makes that run exit 1 with no result (B-9110: 4 of 8 runs with this
+    archive hook, 0 of 8 once it returned at once). Claude Code's own `async` hooks end with the
+    run, so their writes are lost. The copy is detached and, on Windows, out of Claude Code's job,
+    so it finishes its write after the run ends. Where it cannot start, the hook does the work
+    itself, as before."""
+    import subprocess
+    if os.environ.get(_WORKER_ENV) == "1":
+        return False
+    flags = 0
+    if sys.platform == "win32":
+        flags = (subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+                 | subprocess.CREATE_BREAKAWAY_FROM_JOB)
+    argv = [sys.executable, os.path.abspath(sys.argv[0])] + sys.argv[1:]
+    env = dict(os.environ, **{_WORKER_ENV: "1"})
+    for creationflags in (flags, flags & ~getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0)):
+        try:
+            proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.DEVNULL, env=env, creationflags=creationflags,
+                                    start_new_session=sys.platform != "win32")
+        except OSError:
+            continue  # a job that refuses breakaway: start it inside the job instead
+        try:
+            proc.stdin.write(json.dumps(payload).encode("utf-8"))
+            proc.stdin.close()
+        except OSError:
+            return False
+        return True
+    return False
 
 
 def read_stdin_json() -> Dict[str, Any]:

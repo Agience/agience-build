@@ -67,9 +67,9 @@ def test_a_dashed_audit_tag_goes():
 
 
 def test_a_ruling_attribution_goes():
-    src = "# Container-level [John ruled 2026-08-25], never per child.\nx = 1\n"
+    src = "# Container-level [Ann ruled 2026-08-25], never per child.\nx = 1\n"
     out, _ = sweep.sweep_python(src)
-    assert "John" not in out and "2026" not in out, out
+    assert "Ann" not in out and "2026" not in out, out
     assert out == "# Container-level, never per child.\nx = 1\n", out
 
 

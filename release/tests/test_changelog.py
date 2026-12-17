@@ -86,3 +86,25 @@ def test_the_base_is_the_last_version_tag_else_the_remote_branch_else_head(tmp_p
     assert CL.base_of(root, "main", "origin") == "refs/remotes/origin/main"
     _git(root, "tag", "v0.1.0")
     assert CL.base_of(root, "main", "origin") == "v0.1.0"
+
+
+def test_stamping_gathers_each_kind_under_one_heading(tmp_path):
+    """Each change writes its own block into [Unreleased]; the stamped version lists one heading per
+    kind, in Keep a Changelog order, every entry kept (B-9021)."""
+    (tmp_path / CL.FILE).write_text(
+        "# Changelog\n\n## [Unreleased]\n\n### Fixed\n\n- f1\n\n### Added\n\n- a1\n\n### Changed\n\n- c1\n\n"
+        "### Added\n\n- a2\n\n### Fixed\n\n- f2\n\n## [0.3.8] - 2026-12-12\n\n### Added\n\n- old\n",
+        encoding="utf-8")
+    assert CL.stamp(tmp_path, "0.3.9", "2026-12-15")
+    text = (tmp_path / CL.FILE).read_text(encoding="utf-8")
+    version = text.split("## [0.3.9] - 2026-12-15\n", 1)[1].split("## [0.3.8]", 1)[0]
+    assert [line for line in version.splitlines() if line.startswith("### ")] == ["### Added", "### Changed", "### Fixed"]
+    assert version.index("- a1") < version.index("- a2") < version.index("### Changed") < version.index("- f1")
+    assert "- f2" in version
+    assert text.index("## [Unreleased]") < text.index("## [0.3.9]") < text.index("## [0.3.8]")
+    assert "- old" in text.split("## [0.3.8]", 1)[1]
+
+
+def test_by_kind_keeps_lead_text_and_unknown_headings_last():
+    body = "Intro.\n\n### Notes\n\n- n\n\n### Fixed\n\n- f\n\n### Breaking\n\n- b\n"
+    assert CL.by_kind(body) == "Intro.\n\n### Breaking\n\n- b\n\n### Fixed\n\n- f\n\n### Notes\n\n- n"

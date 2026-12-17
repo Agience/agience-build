@@ -23,6 +23,10 @@ pushed.** Sources here, installed outward — never edited in place at the desti
     agience-build/skills/<name>/SKILL.md   ->   ~/.claude/skills/<name>/SKILL.md
     agience-build/hooks/*.py               ->   ~/.claude/hooks/*.py        (once adopted)
 
+`--install` mirrors: an installed hook the repo no longer holds is removed, and so is every entry in the
+user settings that runs a script from `~/.claude/hooks/` other than those `WIRED` names. None is wired
+today: the user-level Mantle lane wrote on every turn of every session and nothing read it back (B-9117).
+
 `--check` is the default and reports three states per file: **same**, **drifted** (destination
 differs from source), **missing**. It writes nothing, so it is safe to wire into a suite.
 
@@ -35,12 +39,17 @@ from __future__ import annotations
 
 import argparse
 import filecmp
+import json
 import pathlib
+import re
 import shutil
 import sys
 from typing import List, Tuple
 
 HOME_CLAUDE = pathlib.Path.home() / ".claude"
+#: The hook scripts the user settings run, by file name: none. Every other settings entry that runs a script from
+#: ~/.claude/hooks/ is removed at --install, so a retired hook never stays wired (B-9117).
+WIRED: Tuple[str, ...] = ()
 #: (source subdir under agience-build, destination under ~/.claude, glob)
 MANAGED: Tuple[Tuple[str, str, str], ...] = (
     ("skills", "skills", "*/SKILL.md"),
@@ -105,7 +114,40 @@ def install(root: pathlib.Path) -> int:
         print("  installed %s" % label)
         n += 1
     print("  %d file(s) installed" % n if n else "  everything already current")
+    held = {src.name for src in (root / "hooks").glob("*.py")}
+    for gone in sorted((HOME_CLAUDE / "hooks").glob("*.py")):
+        if gone.name not in held:
+            gone.unlink()
+            print("  removed hooks/%s (the repo no longer holds it)" % gone.name)
+    for label in unwire(HOME_CLAUDE / "settings.json"):
+        print("  unwired %s" % label)
     return 0
+
+
+def unwire(settings: pathlib.Path, wired: Tuple[str, ...] = WIRED) -> List[str]:
+    """Each hook entry in settings that runs a script from ~/.claude/hooks/ not named in wired, removed; the
+    removed ones as `EVENT: SCRIPT`. A settings file that is absent or not JSON is left as it is."""
+    try:
+        data = json.loads(settings.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    out: List[str] = []
+    for event, groups in list((data.get("hooks") or {}).items()):
+        for g in groups:
+            keep = []
+            for h in g.get("hooks") or []:
+                m = re.search(r"\.claude[/\\]hooks[/\\]([\w.-]+\.py)", str(h.get("command") or ""))
+                if m and m.group(1) not in wired:
+                    out.append("%s: %s" % (event, m.group(1)))
+                else:
+                    keep.append(h)
+            g["hooks"] = keep
+        data["hooks"][event] = [g for g in groups if g.get("hooks")]
+        if not data["hooks"][event]:
+            del data["hooks"][event]
+    if out:
+        settings.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return out
 
 
 def adopt(root: pathlib.Path, force: bool) -> int:

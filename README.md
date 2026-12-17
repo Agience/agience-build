@@ -11,6 +11,19 @@ The repos are **siblings** of this one under a shared parent. That parent holds 
 itself a repo, so the tooling that describes the workspace lives here instead — in a repo that is
 pushed, so the workspace carries what restores its own configuration.
 
+## Set up a seat
+
+One command takes a clone to a seat that works on Agience as you:
+
+```bash
+python scripts/setup.py          # set up this machine
+python scripts/setup.py --check  # say what is missing, changing nothing
+```
+
+It checks for git, Python 3.11 or newer and Claude Code, installs the skills and hooks below, and adds
+Agience's MCP server to Claude Code for your user. Then open Claude Code and run `/mcp`: it signs you
+in to Agience in your browser, as yourself. No key is copied or stored.
+
 ## Install the agent environment
 
 `skills/` and `hooks/` are the **source**. They run from `~/.claude/`, which no repo tracks, so a
@@ -36,7 +49,6 @@ becomes a gate with a paired test, not a scanner a skill calls.
 | [`doc-triage`](skills/doc-triage/SKILL.md) | **where** a document lives — promoted to the corpus, parked in `_scratch/CURRENT` as live work, or set down in `_archive`. This is the working-floor cleanup pass. Placement only; it rewrites no prose |
 | [`doc-current-state`](skills/doc-current-state/SKILL.md) | **how** a document reads — state what is true now, drop the change history. Prose only; it changes no code |
 | [`doc-sweep`](skills/doc-sweep/SKILL.md) | the same current-state pass at workspace scale: rank the tree, cut the list, hand out one file at a time behind a code-digest gate |
-| [`tighten`](skills/tighten/SKILL.md) | the recurring technical hygiene pass — drift, shadows, moved paths, unpropagated fixes, dangling work. Code and architecture; not a doc-placement pass |
 
 ## Hooks — the memory lane
 
@@ -44,12 +56,14 @@ becomes a gate with a paired test, not a scanner a skill calls.
 prompt. Every hook imports `mantle_common`, which is why a missing setting there is reported rather
 than raised: a raise would take the whole capture layer down over a value most hooks never read.
 
-| hook | when it runs |
+No hook is wired into the user settings (`install_agent_env.py`'s `WIRED` is empty, B-9117): the
+user-level lane wrote on every turn of every session and nothing read it back.
+
+| script | what it does |
 |---|---|
-| [`recall_context.py`](hooks/recall_context.py) | before each prompt — the read, and the latency a user waits through |
-| [`store_file.py`](hooks/store_file.py) · [`capture_commits.py`](hooks/capture_commits.py) | after an edit, and after a commit |
-| [`archive_transcript.py`](hooks/archive_transcript.py) | on `Stop` and `SessionEnd`, into one artifact per session |
-| [`mantle_target.py`](hooks/mantle_target.py) · [`mantle_hook_health.py`](hooks/mantle_hook_health.py) | switch nodes; check the lane is live |
+| [`capture_commits.py`](hooks/capture_commits.py) | stores a commit as an artifact |
+| [`archive_transcript.py`](hooks/archive_transcript.py) | renders a session transcript into one artifact per session |
+| [`mantle_target.py`](hooks/mantle_target.py) | points the scripts and the agent's `mcpServers.mantle` at one node |
 
 **The workspace location is configuration, never a guess.** Set it once with
 `python ~/.claude/hooks/mantle_target.py --repos-root <path>`, or export `AGIENCE_REPOS` for a
@@ -62,10 +76,10 @@ All report by default; writing takes a flag.
 
 | script | what it does | flags |
 |---|---|---|
+| [`setup.py`](scripts/setup.py) | one command from a clone to a working seat: checks the tools, installs the skills and hooks, adds Agience's MCP server to Claude Code | `--check` |
 | [`install_agent_env.py`](scripts/install_agent_env.py) | copies [`skills/`](skills/) and [`hooks/`](hooks/) out to `~/.claude/` | `--install` · `--adopt` · `--force` |
 | [`fleet_guard.py`](scripts/fleet_guard.py) | the three ways concurrent agents corrupt a shared checkout, made hard to do by accident | `status` · `preflight <repo>` · `release` |
 | [`mcp_config.py`](scripts/mcp_config.py) | writes `.vscode/mcp.json` into each repo. The bearer token is a VS Code `${input:}` and is never written to disk | `--write` · `--check` |
-| [`import_workspace_to_mantle.py`](scripts/import_workspace_to_mantle.py) | sends the workspace's prose to the active store, covering documents the edit hooks never saw | `--run` · `--only` · `--force` · `--limit` |
 | [`doc_sweep.py`](scripts/doc_sweep.py) | standalone bulk de-shouting: safe deletions applied, everything else flagged for a person. No skill depends on it | `--write` · `--flags` · `--worklist` |
 
 ## Release tooling

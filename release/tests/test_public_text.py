@@ -64,10 +64,19 @@ def test_no_rules_named_is_refused(monkeypatch):
 
 def test_a_rule_matches_path_and_text_outside_its_globs(tmp_path):
     rules = PT.load(_rules(tmp_path))
-    assert PT.hits("src/a.py", "x\nsee widgetco\n", rules) == ["src/a.py:2: widget"]
+    assert PT.hits("src/a.py", "x\nsee widgetco\n", rules) == ["src/a.py:2: widget (columns 5-12)"]
     assert PT.hits("widgetco/a.py", "", rules) == ["widgetco/a.py: widget (in the path)"]
     assert PT.hits("docs/a.md", "Somewhere", rules) == []
-    assert PT.hits("src/a.md", "Somewhere", rules) == ["src/a.md:1: place"]
+    assert PT.hits("src/a.md", "Somewhere", rules) == ["src/a.md:1: place (columns 1-9)"]
+
+
+def test_every_match_names_its_line_and_columns_and_never_the_matched_text(tmp_path):
+    """A second match of a rule in the same file is reported too, each with its span."""
+    rules = PT.load(_rules(tmp_path, "secret thing\tq[u]okka[a-z]*\n"))
+    found = PT.hits("a.md", "one quokkas\n\ttwo quokka and quokkaz\n", rules)
+    assert found == ["a.md:1: secret thing (columns 5-11)", "a.md:2: secret thing (columns 6-11)",
+                     "a.md:2: secret thing (columns 17-23)"]
+    assert not any("quokka" in h or "q[u]" in h for h in found), "neither the match nor the pattern is printed"
 
 
 def test_control_characters_are_found_in_text_and_links_not_in_binaries(tmp_path):
@@ -80,7 +89,7 @@ def test_control_characters_are_found_in_text_and_links_not_in_binaries(tmp_path
 def test_the_scan_reads_files_and_links_and_reports_its_summary(tmp_path):
     data = _tar({"a.py": b"widgetco\n", "b.py": b"clean\n"}, links={"c": "widgetco"})
     files, found = PT.scan_tar(data, PT.load(_rules(tmp_path)))
-    assert files == 3 and found == ["a.py:1: widget", "c:1: widget"]
+    assert files == 3 and found == ["a.py:1: widget (columns 1-8)", "c:1: widget (columns 1-8)"]
     script = HERE / "platform_release" / "public_text.py"
     env = {**os.environ, PT.RULES_ENV: _rules(tmp_path)}
     run = subprocess.run([sys.executable, str(script)], input=data, capture_output=True, env=env)

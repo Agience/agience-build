@@ -1,6 +1,7 @@
 """What a deployment states about itself before it uses the generic modules: its settings file, its
 own state folder, its test-node lock, the words its commit messages must not carry, the limit
-a fetch from each of its remotes gets and the steps its outside calls run as (runner.STEPS).
+a fetch from each of its remotes gets, the steps its outside calls run as (runner.STEPS) and the
+repository that holds its release record, which a release never holds back (platform_manifest).
 
 The package holds no value for any of these. A deployment calls `configure` once, when its
 `platform_release` package loads; a module that needs one of them before that raises SettingsError.
@@ -26,6 +27,7 @@ class Deployment:
     banned: tuple[str, ...] = ()      # regular expressions for words a commit message must not carry
     fetch_limits: tuple[tuple[str, float], ...] = ()   # (remote, seconds) a fetch from it may receive nothing
     steps: tuple[tuple[str, float, int], ...] = ()     # (step, deadline in seconds, tries) beside runner.BASE_STEPS
+    record_repo: str = ""             # the manifest repository holding the release record; never held
 
     def __post_init__(self):
         if not str(self.settings).strip() or not self.state.strip() or not self.lock.strip():

@@ -8,19 +8,15 @@ python agience-build/scripts/install_agent_env.py            # report drift
 python agience-build/scripts/install_agent_env.py --install  # copy into ~/.claude
 ```
 
-| hook | event | does |
-|---|---|---|
-| `recall_context.py` | `UserPromptSubmit` | recalls artifacts for the prompt and prints them into context |
-| `store_file.py` | `PostToolUse` (`Write\|Edit`) | stores the written file as an artifact |
-| `archive_transcript.py` | `SessionEnd` | stores the session transcript |
+None of them is wired into the user settings: `--install` removes every settings entry that runs a
+script from `~/.claude/hooks/` other than those `install_agent_env.WIRED` names, which is none (B-9117).
+`archive_transcript.py` keeps its transcript renderer.
 
 `mantle_common.py` holds the shared HTTP and auth code. Every hook is best-effort: when Mantle is down
 or refuses, the hook exits 0 with no output.
 
 **Target.** `python ~/.claude/hooks/mantle_target.py [home|dev]` points both the hooks and Claude
-Code's own `mcpServers.mantle` at one node (`~/.claude/mantle-target.json`). Switch only through it;
-switching one half by hand writes to one node and recalls from another. `mantle_hook_health.py`
-summarises the hook log (`~/.claude/mantle-hook.log`).
+Code's own `mcpServers.mantle` at one node (`~/.claude/mantle-target.json`). Switch only through it.
 
 **Credentials.** A static bearer for the target, or an access token minted from the refresh token in
 `~/.claude/mantle-refresh-token` (outside every repo).
